@@ -1,16 +1,16 @@
 'use strict';
 
-// A chave "publishable" pode ficar no navegador: quem protege os dados são o login e as
-// regras de RLS em supabase/schema.sql. Se trocar de projeto, atualize também o CSP do index.html.
-const SUPABASE_URL = 'https://gjuyamxzcjxyulsfplja.supabase.co';
-const SUPABASE_KEY = 'sb_publishable_vXqWeag_-OIBATj13s-T5w_YuLU3b3U';
+// Endereços do projeto no Neon. Se trocar de projeto, atualize também o CSP do index.html.
+const banco = criarBanco(
+    'https://ep-restless-art-b6qhw1qn.neonauth.c-2.sa-east-1.aws.neon.tech/neondb/auth',
+    'https://ep-restless-art-b6qhw1qn.apirest.c-2.sa-east-1.aws.neon.tech/neondb/rest/v1'
+);
 const CHAVE_ABA = 'taskmaster.abaAtiva';
 const FILTROS = {
     pendentes: ['Pendentes', (t) => !t.feita],
     feitas: ['Concluídas', (t) => t.feita]
 };
 
-const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 let usuario = null;
 let abas = [];
 let tarefas = [];
@@ -100,15 +100,15 @@ async function carregar() {
     mostrarStatus('● Conectando...', 'aviso');
     try {
         const [a, t] = await Promise.all([
-            sb.from('abas').select('id, nome, ordem').order('ordem'),
-            sb.from('tarefas').select('*').order('ordem')
+            banco.de('abas').ler('id, nome, ordem').ordem('ordem'),
+            banco.de('tarefas').ler('*').ordem('ordem')
         ]);
         if (a.error) throw a.error;
         if (t.error) throw t.error;
         let lista = a.data;
         if (!lista.length) {
             lista = [{ id: 'geral', nome: 'Geral', ordem: 1 }];
-            const { error } = await sb.from('abas').upsert(lista[0], { onConflict: 'user_id,id', ignoreDuplicates: true });
+            const { error } = await banco.de('abas').criar(lista[0], 'ignorar');
             if (error) throw error;
         }
         if (usuario?.id !== dono) return;   // saiu ou trocou de conta no meio do caminho
@@ -117,6 +117,7 @@ async function carregar() {
         carregado = true;
         mostrarStatus('● Sincronizado', 'ok');
     } catch (err) {
+        if (err.status === 401) return aplicarUsuario(null);   // a sessão venceu
         console.error('Erro ao carregar:', err);
         erroCarga = true;
         mostrarStatus('● Erro de conexão. Toque para tentar de novo', 'erro', true);
@@ -197,7 +198,7 @@ function mudar(t, dados, descricao) {
     if (!exigirCarregado()) return renderizar();
     Object.assign(t, dados);
     renderizarLista();
-    gravar(descricao, () => sb.from('tarefas').update(dados).eq('id', t.id));
+    gravar(descricao, () => banco.de('tarefas').mudar(dados).igual('id', t.id));
 }
 
 // Marcar a última subtarefa conclui a tarefa; desmarcar uma reabre.
@@ -211,7 +212,7 @@ function deletar(t) {
     tarefas = tarefas.filter((x) => x.id !== t.id);
     if (editando === t.id) limparFormulario();
     renderizarLista();
-    gravar('excluir a tarefa', () => sb.from('tarefas').delete().eq('id', t.id));
+    gravar('excluir a tarefa', () => banco.de('tarefas').apagar().igual('id', t.id));
 }
 
 function aoSoltar(evt) {
@@ -281,7 +282,7 @@ function salvarTarefa(e) {
     limparFormulario();
     filtro = 'pendentes';
     renderizar();
-    gravar('criar a tarefa', () => sb.from('tarefas').insert(nova));
+    gravar('criar a tarefa', () => banco.de('tarefas').criar(nova));
 }
 
 // ---------- abas ----------
@@ -296,7 +297,7 @@ function salvarAba(e) {
     $('modal-aba').close();
     limparFormulario();
     renderizar();
-    gravar('criar a aba', () => sb.from('abas').insert(nova));
+    gravar('criar a aba', () => banco.de('abas').criar(nova));
 }
 
 function deletarAba(id) {
@@ -306,34 +307,70 @@ function deletarAba(id) {
     tarefas = tarefas.filter((t) => t.aba_id !== id);
     limparFormulario();
     renderizar();
-    gravar('excluir a aba', () => sb.from('abas').delete().eq('id', id));   // o banco apaga as tarefas dela
+    gravar('excluir a aba', () => banco.de('abas').apagar().igual('id', id));   // o banco apaga as tarefas dela
 }
 
 // ---------- login ----------
 
-async function enviarLink(e) {
+async function pedirCodigo(e) {
     e.preventDefault();
     const msg = $('login-msg');
     msg.textContent = 'Enviando...';
-    const { error } = await sb.auth.signInWithOtp({ email: $('login-email').value.trim(), options: { emailRedirectTo: location.origin + location.pathname } });
-    if (error) { msg.textContent = 'Não foi possível enviar: ' + error.message; return; }
-    msg.textContent = 'Pronto! Abra o link enviado para o seu e-mail.';
-    $('form-codigo').classList.remove('hidden');
+    try {
+        await banco.pedirCodigo($('login-email').value.trim());
+        msg.textContent = 'Pronto! Digite abaixo o código enviado para o seu e-mail.';
+        $('form-codigo').classList.remove('hidden');
+        $('login-codigo').focus();
+    } catch (err) {
+        msg.textContent = err.status === 429 ? 'Muitos pedidos. Espere um minuto e tente de novo.' : 'Não foi possível enviar: ' + err.message;
+    }
 }
 
 async function entrarComCodigo(e) {
     e.preventDefault();
-    const { error } = await sb.auth.verifyOtp({ email: $('login-email').value.trim(), token: $('login-codigo').value.trim(), type: 'email' });
-    if (error) $('login-msg').textContent = 'Código inválido ou expirado.';
+    try {
+        aplicarUsuario(await banco.entrar($('login-email').value.trim(), $('login-codigo').value.trim()));
+        $('form-codigo').reset();
+        $('form-codigo').classList.add('hidden');
+        $('login-msg').textContent = '';
+    } catch (err) {
+        $('login-msg').textContent = err.status ? 'Código inválido ou expirado.' : 'Sem conexão. Tente de novo.';
+    }
 }
 
-function aplicarSessao(sessao) {
-    const mudou = sessao?.user?.id !== usuario?.id;
-    usuario = sessao?.user ?? null;
-    for (const [id, mostrar] of [['tela-login', !usuario], ['app', !!usuario]]) {
+async function sair() {
+    try { await banco.sair(); aplicarUsuario(null); } catch { mostrarStatus('● Sem conexão: não consegui sair', 'erro'); }
+}
+
+// Descobre quem está logado. Sem conexão, mostra o app travado em vez de pedir login à toa.
+async function iniciar() {
+    if (usuario) return carregar();
+    mostrarTela(true);   // o banco pode levar alguns segundos para acordar
+    erroCarga = false;
+    mostrarStatus('● Conectando...', 'aviso');
+    renderizar();
+    try {
+        aplicarUsuario(await banco.usuario());
+    } catch (err) {
+        console.error('Erro ao verificar o login:', err);
+        mostrarTela(true);
+        erroCarga = true;
+        mostrarStatus('● Sem conexão. Toque para tentar de novo', 'erro', true);
+        renderizar();
+    }
+}
+
+function mostrarTela(dentro) {
+    for (const [id, mostrar] of [['tela-login', !dentro], ['app', dentro]]) {
         $(id).classList.toggle('hidden', !mostrar);
         $(id).classList.toggle('flex', mostrar);
     }
+}
+
+function aplicarUsuario(novo) {
+    const mudou = novo?.id !== usuario?.id;
+    usuario = novo;
+    mostrarTela(!!usuario);
     if (!mudou) return;
     abas = []; tarefas = []; carregado = false;
     limparFormulario();
@@ -353,10 +390,10 @@ $('btn-item').addEventListener('click', () => {
 $('btn-nova-aba').addEventListener('click', () => { if (exigirCarregado()) { $('form-aba').reset(); $('modal-aba').showModal(); } });
 $('aba-cancelar').addEventListener('click', () => $('modal-aba').close());
 $('form-aba').addEventListener('submit', salvarAba);
-$('form-login').addEventListener('submit', enviarLink);
+$('form-login').addEventListener('submit', pedirCodigo);
 $('form-codigo').addEventListener('submit', entrarComCodigo);
-$('btn-sair').addEventListener('click', () => sb.auth.signOut());
-$('sync-status').addEventListener('click', carregar);
+$('btn-sair').addEventListener('click', sair);
+$('sync-status').addEventListener('click', iniciar);
 Sortable.create($('lista'), { handle: '.puxador', draggable: 'article', animation: 150, ghostClass: 'opacity-40', onEnd: aoSoltar });
 
 // Ao voltar para o app, busca o que mudou em outros aparelhos (e o que o Zé criou).
@@ -364,9 +401,6 @@ document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && carregado && pendentes === 0 && !editando) carregar();
 });
 
-sb.auth.onAuthStateChange((_evento, sessao) => {
-    // Não chamar o Supabase dentro deste callback (pode travar o cliente); adia para depois.
-    setTimeout(() => aplicarSessao(sessao), 0);
-});
+iniciar();
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(console.error);

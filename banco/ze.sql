@@ -1,17 +1,15 @@
 -- TaskMaster: permite que o robô Zé crie tarefas, e só isso (não lê, não muda, não apaga).
 -- Rode depois de schema.sql e do primeiro login. O Zé manda uma chave própria; o banco guarda só o hash dela.
 
-create schema if not exists privado;
-revoke all on schema privado from public;
 create table if not exists privado.ze (
     chave_hash bytea primary key,
-    user_id    uuid not null references auth.users (id) on delete cascade
+    user_id    text not null references privado.donos (user_id) on delete cascade
 );
 
 create or replace function public.ze_criar(p_chave text, p_titulo text, p_quando timestamptz default null, p_descricao text default null)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
-    v_user uuid;
+    v_user text;
     v_onde text;
     v_aba  text;
 begin
@@ -34,9 +32,9 @@ begin
             coalesce((select min(t.ordem) from public.tarefas t where t.user_id = v_user), 0) - 1);
     return jsonb_build_object('ok', true, 'onde', v_onde);
 end $$;
-revoke all on function public.ze_criar(text, text, timestamptz, text) from public;
-grant execute on function public.ze_criar(text, text, timestamptz, text) to anon;
+revoke all on function public.ze_criar(text, text, timestamptz, text) from public, authenticated;
+grant execute on function public.ze_criar(text, text, timestamptz, text) to anonymous;
 
--- Para ligar o Zé (troque os dois valores; não guarde a chave neste arquivo):
--- insert into privado.ze select sha256(convert_to('CHAVE_DO_ZE', 'UTF8')), id from auth.users where email = 'SEU_EMAIL_AQUI';
+-- Para ligar o Zé (troque o valor; não guarde a chave neste arquivo):
+-- insert into privado.ze select sha256(convert_to('CHAVE_DO_ZE', 'UTF8')), user_id from privado.donos;
 -- Para desligar: delete from privado.ze;

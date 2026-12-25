@@ -3,9 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <!-- Só carrega código deste site e só conversa com o Supabase do projeto.
-         Se trocar de projeto Supabase, atualize o endereço aqui e em app.js. -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://gjuyamxzcjxyulsfplja.supabase.co wss://gjuyamxzcjxyulsfplja.supabase.co; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+    <!-- Só carrega código deste site e só conversa com o Neon do projeto.
+         Se trocar de projeto, atualize os endereços aqui e em app.js. -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://ep-restless-art-b6qhw1qn.neonauth.c-2.sa-east-1.aws.neon.tech https://ep-restless-art-b6qhw1qn.apirest.c-2.sa-east-1.aws.neon.tech; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
     <meta name="referrer" content="no-referrer">
     <title>TaskMaster</title>
     <meta name="theme-color" content="#020617">
@@ -18,8 +18,8 @@
     <link rel="apple-touch-icon" href="icon.svg">
     <link rel="stylesheet" href="assets/vendor/all.min.css">
     <link rel="stylesheet" href="assets/styles.css">
-    <script src="assets/vendor/supabase.js" defer></script>
     <script src="assets/vendor/Sortable.min.js" defer></script>
+    <script src="neon.js" defer></script>
     <script src="app.js" defer></script>
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col font-sans selection:bg-indigo-500 selection:text-white">
@@ -34,10 +34,10 @@
             <form id="form-login" class="space-y-3">
                 <label for="login-email" class="block text-sm font-medium text-slate-300">E-mail</label>
                 <input type="email" id="login-email" required autocomplete="email" class="campo" placeholder="voce@email.com">
-                <button type="submit" class="w-full h-10 bg-indigo-600 rounded-md text-sm font-medium hover:bg-indigo-500 transition-colors">Enviar link de acesso</button>
+                <button type="submit" class="w-full h-10 bg-indigo-600 rounded-md text-sm font-medium hover:bg-indigo-500 transition-colors">Enviar código</button>
             </form>
             <form id="form-codigo" class="hidden space-y-3 mt-4 pt-4 border-t border-slate-800">
-                <label for="login-codigo" class="block text-sm font-medium text-slate-300">Ou digite o código que chegou no e-mail</label>
+                <label for="login-codigo" class="block text-sm font-medium text-slate-300">Código que chegou no e-mail</label>
                 <input type="text" id="login-codigo" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" required class="campo tracking-widest">
                 <button type="submit" class="w-full h-10 bg-slate-800 hover:bg-slate-700 rounded-md text-sm transition-colors">Entrar com o código</button>
             </form>

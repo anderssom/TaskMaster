@@ -1,21 +1,13 @@
--- Copia a lista antiga (linha 'taskmaster_board' de taskmaster_data) para a sua conta.
--- Rode DEPOIS de schema.sql e DEPOIS do seu primeiro login no site novo.
--- Troque o e-mail abaixo. Se rodar de novo por engano, ele para sem duplicar nada.
+-- Traz os dados do banco antigo (Supabase), guardados em privado.antigo (content jsonb), para a conta dona.
+-- Se rodar de novo por engano, ele para sem duplicar nada.
 
 do $$
 declare
-    v_email text := 'SEU_EMAIL_AQUI';
-    v_user  uuid;
+    v_user  text;
     v_dados jsonb;
 begin
-    select id into v_user from auth.users where email = v_email;
-    if v_user is null then
-        raise exception 'Usuário % não encontrado: faça login no site novo primeiro.', v_email;
-    end if;
-    select content into v_dados from public.taskmaster_data where id = 'taskmaster_board';
-    if v_dados is null then
-        raise exception 'Linha taskmaster_board não encontrada em taskmaster_data.';
-    end if;
+    select user_id into strict v_user from privado.donos;
+    select content into strict v_dados from privado.antigo;
     if exists (select 1 from public.tarefas where user_id = v_user) then
         raise exception 'Esta conta já tem tarefas: a migração não foi repetida.';
     end if;

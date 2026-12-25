@@ -1,16 +1,16 @@
 // Guarda os arquivos do app para abrir rápido e funcionar como PWA.
 // Rede primeiro (pega sempre a versão nova), cache se estiver offline.
-// Os dados do Supabase (outro domínio) nunca passam por aqui.
+// Os dados do Neon (outro domínio) nunca passam por aqui.
 const CACHE = 'taskmaster-v1';
 const ARQUIVOS = [
     './',
     'index.html',
+    'neon.js',
     'app.js',
     'icon.svg',
     'manifest.webmanifest',
     'assets/styles.css',
     'assets/vendor/all.min.css',
-    'assets/vendor/supabase.js',
     'assets/vendor/Sortable.min.js'
 ];
 
