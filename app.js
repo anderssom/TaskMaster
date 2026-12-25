@@ -6,9 +6,7 @@ const SUPABASE_URL = 'https://gjuyamxzcjxyulsfplja.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_vXqWeag_-OIBATj13s-T5w_YuLU3b3U';
 const CHAVE_ABA = 'taskmaster.abaAtiva';
 const FILTROS = {
-    todas: ['Todas', () => true],
     pendentes: ['Pendentes', (t) => !t.feita],
-    agenda: ['Agenda', (t) => t.quando && !t.feita],
     feitas: ['Concluídas', (t) => t.feita]
 };
 
@@ -19,7 +17,7 @@ let tarefas = [];
 let carregado = false;  // nunca grava nada se o carregamento falhou
 let erroCarga = false;
 let abaAtiva = localStorage.getItem(CHAVE_ABA);
-let filtro = 'todas';
+let filtro = 'pendentes';
 let editando = null;    // id da tarefa no formulário, ou null para criar
 let itens = [];         // subtarefas no formulário
 const abertas = new Set();
@@ -166,9 +164,8 @@ function renderizarLista() {
     const abertasAgora = todas.filter((t) => !t.feita).length;
     $('resumo').textContent = todas.length ? `${abertasAgora} de ${todas.length} a fazer` : '';
     const visiveis = todas.filter(FILTROS[filtro][1]);
-    if (filtro === 'agenda') visiveis.sort((a, b) => new Date(a.quando) - new Date(b.quando));
     $('lista').replaceChildren(...(visiveis.length ? visiveis.map(linha)
-        : [el('p', { class: 'py-8 text-center text-sm text-slate-400' }, filtro === 'agenda' ? 'Nenhuma tarefa com dia marcado nesta aba.' : 'Nenhuma tarefa aqui.')]));
+        : [el('p', { class: 'py-8 text-center text-sm text-slate-400' }, filtro === 'feitas' ? 'Nenhuma tarefa concluída nesta aba.' : 'Nada pendente nesta aba.')]));
 }
 
 function linha(t) {
@@ -176,7 +173,7 @@ function linha(t) {
     const aberta = abertas.has(t.id);
     const atrasada = t.quando && !t.feita && new Date(t.quando) < new Date();
     return el('article', { 'data-id': t.id, class: `flex items-start gap-2 py-3 ${editando === t.id ? 'bg-emerald-950/30 rounded-md' : ''}` },
-        filtro !== 'agenda' && el('span', { class: 'puxador cursor-grab touch-none text-slate-500 hover:text-slate-300 px-1 py-0.5', title: 'Arraste para mudar a ordem' }, icone('fa-solid fa-grip-vertical')),
+        el('span', { class: 'puxador cursor-grab touch-none text-slate-500 hover:text-slate-300 px-1 py-0.5', title: 'Arraste para mudar a ordem' }, icone('fa-solid fa-grip-vertical')),
         el('input', { type: 'checkbox', class: 'marca mt-1', checked: t.feita, 'aria-label': `Concluir ${t.titulo}`, onchange: () => mudar(t, { feita: !t.feita }, 'marcar a tarefa') }),
         el('div', { class: 'min-w-0 flex-1' },
             el('p', { class: `text-sm font-medium break-words ${t.feita ? 'line-through text-slate-500' : ''}` }, t.titulo),
@@ -282,7 +279,7 @@ function salvarTarefa(e) {
     const nova = { id: crypto.randomUUID(), aba_id: abaAtiva, feita: false, ordem: (daAba()[0]?.ordem ?? 1) - 1, ...dados };
     tarefas.push(nova);
     limparFormulario();
-    if (!FILTROS[filtro][1](nova)) filtro = 'todas';
+    filtro = 'pendentes';
     renderizar();
     gravar('criar a tarefa', () => sb.from('tarefas').insert(nova));
 }
